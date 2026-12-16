@@ -2,13 +2,15 @@
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#fafafa" />
     <title>DocAssist</title>
     <style>
       :root {
         --ease: cubic-bezier(.22, 1, .36, 1);
       }
       [data-theme="light"] {
+        color-scheme: light;
         --bg: #fafafa;
         --panel: #ffffff;
         --panel-2: #f2f2f2;
@@ -19,8 +21,11 @@
         --accent-contrast: #ffffff;
         --accent-soft: #f2f2f2;
         --danger: #b91c1c;
+        --ok: #15803d;
+        --warn: #b45309;
       }
       [data-theme="dark"] {
+        color-scheme: dark;
         --bg: #0f1115;
         --panel: #171a21;
         --panel-2: #1c2029;
@@ -31,6 +36,8 @@
         --accent-contrast: #0f1115;
         --accent-soft: #1d2740;
         --danger: #ff6b6b;
+        --ok: #4ade80;
+        --warn: #fbbf24;
       }
       * { box-sizing: border-box; }
       body {
@@ -38,22 +45,24 @@
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         background: var(--bg);
         color: var(--text);
-        height: 100vh;
+        min-height: 100vh;
+        min-height: 100dvh;
         display: grid;
         grid-template-columns: 340px 1fr;
         transition: background .3s var(--ease), color .3s var(--ease);
       }
-      button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      button:focus-visible, textarea:focus-visible, .drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       .splash {
         position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
         background: var(--bg); color: var(--text); transition: opacity .45s var(--ease), visibility .45s var(--ease);
         cursor: pointer;
       }
       .splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+      .splash-inner { text-align: center; display: grid; gap: 10px; justify-items: center; }
       .splash-word { display: flex; gap: .02em; font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 700; letter-spacing: -.04em; }
       .splash-word span { display: inline-block; opacity: 0; transform: translateY(10px); animation: letterIn .45s var(--ease) forwards; }
+      .splash-hint { color: var(--muted); font-size: 12px; }
       @keyframes letterIn { to { opacity: 1; transform: none; } }
-      @media (prefers-reduced-motion: reduce) { .splash-word span { animation: none; opacity: 1; transform: none; } }
       aside {
         border-right: 1px solid var(--border);
         padding: 20px;
@@ -66,7 +75,8 @@
         height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border);
         background: var(--panel-2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
       }
-      main { display: flex; flex-direction: column; height: 100vh; }
+      .ctl-btn:hover { border-color: var(--accent); }
+      main { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-width: 0; }
       h1 { font-size: 18px; margin: 0; letter-spacing: -.02em; }
       .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
       h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 20px; }
@@ -79,20 +89,41 @@
         cursor: pointer;
         transition: border-color .15s, background .15s;
       }
-      .drop.dragover { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+      .drop:hover, .drop.dragover { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
       .doc { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; font-size: 13px; }
       .doc .row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
       .doc .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
-      .badge.ready { color: #16a34a; border-color: var(--border); }
+      .badge.ready { color: var(--ok); }
       .badge.failed { color: var(--danger); }
-      .badge.processing, .badge.pending { color: #d97706; }
-      .del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; }
+      .badge.processing, .badge.pending { color: var(--warn); }
+      .del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 4px; }
       .del:hover { color: var(--danger); }
+      .skeleton-card {
+        height: 58px; border-radius: 8px; border: 1px solid var(--border); margin-top: 8px;
+        background: var(--panel-2); animation: pulse 1.3s ease-in-out infinite;
+      }
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+      .state-box {
+        margin-top: 10px; padding: 14px 12px; border-radius: 8px; border: 1px solid var(--border);
+        color: var(--muted); font-size: 13px; text-align: center; display: grid; gap: 8px; justify-items: center;
+      }
+      .state-box.error { border-color: var(--danger); color: var(--danger); }
+      .retry-btn {
+        height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--border);
+        background: var(--panel-2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+      }
+      .retry-btn:hover { border-color: var(--accent); }
       .chat { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+      .chat-empty {
+        margin: auto; max-width: 420px; text-align: center; color: var(--muted);
+        border: 1px dashed var(--border); border-radius: 12px; padding: 22px; font-size: 14px; line-height: 1.5;
+      }
       .msg { max-width: 760px; padding: 14px 16px; border-radius: 12px; white-space: pre-wrap; line-height: 1.5; }
       .msg.user { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--border); }
       .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
+      .msg.error { border-color: var(--danger); color: var(--danger); }
+      .msg-actions { margin-top: 10px; display: flex; gap: 8px; }
       .sources { margin-top: 10px; font-size: 12px; color: var(--muted); }
       .sources a { color: var(--text); text-decoration: underline; }
       .composer { display: flex; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--border); background: var(--panel); }
@@ -100,111 +131,207 @@
         flex: 1; resize: none; height: 48px; padding: 12px; border-radius: 10px;
         background: var(--bg); border: 1px solid var(--border); color: var(--text); font: inherit;
       }
+      textarea.invalid { border-color: var(--danger); }
       button.send { padding: 0 22px; border-radius: 10px; border: none; background: var(--accent); color: var(--accent-contrast); font-weight: 600; cursor: pointer; }
       button.send:disabled { opacity: .5; cursor: not-allowed; }
-      .hint { color: var(--muted); font-size: 12px; padding: 0 24px 12px; }
+      .hint { color: var(--muted); font-size: 12px; padding: 6px 24px 8px; min-height: 26px; }
+      .hint.error { color: var(--danger); }
       @media (max-width: 780px) {
         body { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
         aside { border-right: none; border-bottom: 1px solid var(--border); }
         main { height: 70vh; }
+        .composer { padding: 12px 16px; }
+        .chat { padding: 16px; }
+        .hint { padding: 6px 16px 8px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: .01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: .01ms !important;
+        }
+        .splash-word span { animation: none; opacity: 1; transform: none; }
       }
     </style>
   </head>
   <body>
-    <div class="splash hidden" id="splash" role="dialog" aria-label="Welcome">
-      <div class="splash-word" id="splashWord"></div>
+    <div class="splash hidden" id="splash" role="dialog" aria-modal="true" aria-label="Welcome">
+      <div class="splash-inner">
+        <div class="splash-word" id="splashWord"></div>
+        <small class="splash-hint" id="splashHint">Tap or press Esc to continue</small>
+      </div>
     </div>
     <aside>
       <div class="brand-row">
         <h1>DocAssist</h1>
         <div class="controls">
-          <button class="ctl-btn" id="langBtn" aria-label="Switch language">EN</button>
-          <button class="ctl-btn" id="themeBtn" aria-label="Toggle theme">Dark</button>
+          <button type="button" class="ctl-btn" id="langBtn" aria-label="Switch language">EN</button>
+          <button type="button" class="ctl-btn" id="themeBtn" aria-label="Toggle theme">Dark</button>
         </div>
       </div>
       <div class="sub" id="sub">RAG over your documents</div>
-      <div class="drop" id="drop"><span id="dropLabel">Drop a file or click to upload</span><br /><small>PDF, DOCX, TXT, MD</small></div>
+      <div class="drop" id="drop" role="button" tabindex="0" aria-label="Drop a file or click to upload">
+        <span id="dropLabel">Drop a file or click to upload</span><br /><small>PDF, DOCX, TXT, MD</small>
+      </div>
       <input type="file" id="file" hidden accept=".pdf,.docx,.txt,.md" />
       <h2 id="docsTitle">Documents</h2>
-      <div id="docs"></div>
+      <div id="docs" aria-live="polite"></div>
     </aside>
     <main>
       <div class="chat" id="chat"></div>
-      <div class="hint" id="status"></div>
+      <div class="hint" id="status" role="status" aria-live="polite"></div>
       <div class="composer">
-        <textarea id="q" placeholder="Ask a question about your documents..."></textarea>
-        <button class="send" id="send">Send</button>
+        <textarea id="q" placeholder="Ask a question about your documents..." aria-label="Ask a question about your documents..."></textarea>
+        <button type="button" class="send" id="send">Send</button>
       </div>
     </main>
     <script>
       const LS_LOCALE = "docassist.locale";
       const LS_THEME = "docassist.theme";
       const LS_WELCOMED = "docassist.welcomed";
+      const ALLOWED_EXTS = new Set(["pdf", "docx", "txt", "md"]);
       const I18N = {
         en: {
           splash: "Welcome",
+          splashHint: "Tap or press Esc to continue",
+          langAria: "Switch language",
+          themeAria: "Toggle theme",
+          deleteAria: "Delete document",
           sub: "RAG over your documents",
           drop: "Drop a file or click to upload",
           docs: "Documents",
+          docsEmpty: "No documents yet. Upload PDF, DOCX, TXT, or MD above.",
+          docsError: "Could not load documents.",
+          chatEmpty: "Upload a document on the left and ask a question to get cited answers.",
           placeholder: "Ask a question about your documents...",
           send: "Send",
+          retry: "Retry",
           sources: "Sources: ",
           chunks: "chunks",
+          thinking: "Thinking...",
           uploading: (f) => `Uploading ${f}...`,
           uploadFailed: (m) => `Upload failed: ${m}`,
+          invalidType: "Unsupported file type. Allowed: PDF, DOCX, TXT, MD.",
+          emptyFile: "Cannot upload an empty file.",
+          emptyQuestion: "Enter a question first.",
+          deleteFailed: (m) => `Delete failed: ${m}`,
           queued: (f) => `Queued ${f} for ingestion.`,
           reqFailed: (e) => `Request failed: ${e}`,
+          statusPending: "pending",
+          statusProcessing: "processing",
+          statusReady: "ready",
+          statusFailed: "failed",
           dark: "Dark",
           light: "Light"
         },
         uk: {
           splash: "Вітаю",
+          splashHint: "Торкніться або натисніть Esc, щоб продовжити",
+          langAria: "Змінити мову",
+          themeAria: "Змінити тему",
+          deleteAria: "Видалити документ",
           sub: "RAG по ваших документах",
           drop: "Перетягніть файл або натисніть для завантаження",
           docs: "Документи",
+          docsEmpty: "Документів поки немає. Завантажте PDF, DOCX, TXT або MD вище.",
+          docsError: "Не вдалося завантажити список документів.",
+          chatEmpty: "Завантажте документ ліворуч і поставте запитання, щоб отримати відповідь із джерелами.",
           placeholder: "Поставте запитання щодо ваших документів...",
           send: "Надіслати",
+          retry: "Повторити",
           sources: "Джерела: ",
           chunks: "фрагм.",
+          thinking: "Шукаю відповідь...",
           uploading: (f) => `Завантаження ${f}...`,
           uploadFailed: (m) => `Помилка завантаження: ${m}`,
+          invalidType: "Непідтримуваний тип файлу. Дозволено: PDF, DOCX, TXT, MD.",
+          emptyFile: "Неможливо завантажити порожній файл.",
+          emptyQuestion: "Спочатку введіть запитання.",
+          deleteFailed: (m) => `Помилка видалення: ${m}`,
           queued: (f) => `${f} додано до черги індексації.`,
           reqFailed: (e) => `Помилка запиту: ${e}`,
+          statusPending: "у черзі",
+          statusProcessing: "обробка",
+          statusReady: "готово",
+          statusFailed: "помилка",
           dark: "Темна",
           light: "Світла"
         }
       };
-      let locale = ["en", "uk"].includes(localStorage.getItem(LS_LOCALE)) ? localStorage.getItem(LS_LOCALE) : "en";
-      if (localStorage.getItem(LS_LOCALE) && localStorage.getItem(LS_LOCALE) !== locale) localStorage.setItem(LS_LOCALE, locale);
+
+      const storedLocale = localStorage.getItem(LS_LOCALE);
+      let locale = ["en", "uk"].includes(storedLocale) ? storedLocale : "en";
+      localStorage.setItem(LS_LOCALE, locale);
 
       const api = (path) => `${window.location.origin}${path}`;
       let conversationId = null;
+      let hasLoadedDocs = false;
       const el = (id) => document.getElementById(id);
       const chat = el("chat");
 
-      function applyTheme(th) {
-        document.documentElement.setAttribute("data-theme", th);
-        localStorage.setItem(LS_THEME, th);
-        el("themeBtn").textContent = th === "dark" ? I18N[locale].light : I18N[locale].dark;
+      function statusLabel(status) {
+        const d = I18N[locale];
+        if (status === "ready") return d.statusReady;
+        if (status === "failed") return d.statusFailed;
+        if (status === "processing") return d.statusProcessing;
+        return d.statusPending;
       }
+
+      function setHint(text, isError = false) {
+        const st = el("status");
+        st.textContent = text;
+        st.classList.toggle("error", isError);
+      }
+
+      function applyTheme(th) {
+        const next = th === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", next);
+        localStorage.setItem(LS_THEME, next);
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute("content", next === "dark" ? "#0f1115" : "#fafafa");
+        el("themeBtn").textContent = next === "dark" ? I18N[locale].light : I18N[locale].dark;
+      }
+
+      function renderChatEmptyState() {
+        if (!chat.children.length) {
+          const empty = document.createElement("div");
+          empty.className = "chat-empty";
+          empty.id = "chatEmpty";
+          empty.textContent = I18N[locale].chatEmpty;
+          chat.appendChild(empty);
+        } else {
+          const existing = el("chatEmpty");
+          if (existing) existing.textContent = I18N[locale].chatEmpty;
+        }
+      }
+
       function applyLocale() {
         const d = I18N[locale];
         document.documentElement.lang = locale;
         el("sub").textContent = d.sub;
         el("dropLabel").textContent = d.drop;
+        el("drop").setAttribute("aria-label", d.drop);
         el("docsTitle").textContent = d.docs;
         el("q").placeholder = d.placeholder;
+        el("q").setAttribute("aria-label", d.placeholder);
         el("send").textContent = d.send;
         el("langBtn").textContent = locale.toUpperCase();
+        el("langBtn").setAttribute("aria-label", d.langAria);
+        el("themeBtn").setAttribute("aria-label", d.themeAria);
+        el("splash").setAttribute("aria-label", d.splash);
+        el("splashHint").textContent = d.splashHint;
         const th = document.documentElement.getAttribute("data-theme") || "light";
         el("themeBtn").textContent = th === "dark" ? d.light : d.dark;
+        renderChatEmptyState();
       }
+
       el("langBtn").addEventListener("click", () => {
         locale = locale === "en" ? "uk" : "en";
         localStorage.setItem(LS_LOCALE, locale);
         applyLocale();
         loadDocuments();
       });
+
       el("themeBtn").addEventListener("click", () => {
         const cur = document.documentElement.getAttribute("data-theme") || "light";
         applyTheme(cur === "dark" ? "light" : "dark");
@@ -232,6 +359,8 @@
       }
 
       function addMessage(role, text) {
+        const empty = el("chatEmpty");
+        if (empty) empty.remove();
         const node = document.createElement("div");
         node.className = `msg ${role}`;
         node.textContent = text;
@@ -240,73 +369,163 @@
         return node;
       }
 
+      function attachRetry(node, question) {
+        const actions = document.createElement("div");
+        actions.className = "msg-actions";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "retry-btn";
+        btn.textContent = I18N[locale].retry;
+        btn.addEventListener("click", () => {
+          node.remove();
+          sendQuestion(question);
+        });
+        actions.appendChild(btn);
+        node.appendChild(actions);
+      }
+
       function renderSources(node, sources) {
         if (!sources || !sources.length) return;
         const box = document.createElement("div");
         box.className = "sources";
-        box.innerHTML =
-          I18N[locale].sources +
-          sources
-            .map(
-              (s) =>
-                `[${s.position}] <a href="${s.download_url}" target="_blank">${s.filename}</a> #${s.fragment} (${s.score.toFixed(3)})`
-            )
-            .join(" &middot; ");
+        box.append(I18N[locale].sources);
+        sources.forEach((s, idx) => {
+          if (idx > 0) box.append(" · ");
+          box.append(`[${s.position}] `);
+          const link = document.createElement("a");
+          link.href = s.download_url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = s.filename;
+          box.appendChild(link);
+          box.append(` #${s.fragment} (${Number(s.score).toFixed(3)})`);
+        });
         node.appendChild(box);
       }
 
-      async function loadDocuments() {
+      function renderDocsSkeleton() {
+        const box = el("docs");
+        box.innerHTML = '<div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>';
+      }
+
+      async function loadDocuments(showSkeleton = !hasLoadedDocs) {
+        const box = el("docs");
+        if (showSkeleton) renderDocsSkeleton();
         try {
           const res = await fetch(api("/documents"));
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          const box = el("docs");
+          hasLoadedDocs = true;
           box.innerHTML = "";
+          if (!data.items || !data.items.length) {
+            const empty = document.createElement("div");
+            empty.className = "state-box";
+            empty.textContent = I18N[locale].docsEmpty;
+            box.appendChild(empty);
+            return;
+          }
           for (const doc of data.items) {
             const div = document.createElement("div");
             div.className = "doc";
-            div.innerHTML = `
-              <div class="row">
-                <span class="name" title="${doc.filename}">${doc.filename}</span>
-                <button class="del" data-id="${doc.id}" aria-label="Delete">&times;</button>
-              </div>
-              <div class="row" style="margin-top:6px">
-                <span class="badge ${doc.status}">${doc.status}</span>
-                <span>${doc.num_chunks} ${I18N[locale].chunks}</span>
-              </div>${doc.error ? `<div style="color:var(--danger);margin-top:6px">${doc.error}</div>` : ""}`;
+
+            const top = document.createElement("div");
+            top.className = "row";
+            const name = document.createElement("span");
+            name.className = "name";
+            name.title = doc.filename;
+            name.textContent = doc.filename;
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "del";
+            del.setAttribute("aria-label", I18N[locale].deleteAria);
+            del.textContent = "×";
+            del.addEventListener("click", () => deleteDocument(doc.id));
+            top.append(name, del);
+
+            const meta = document.createElement("div");
+            meta.className = "row";
+            meta.style.marginTop = "6px";
+            const badge = document.createElement("span");
+            badge.className = `badge ${doc.status}`;
+            badge.textContent = statusLabel(doc.status);
+            const chunks = document.createElement("span");
+            chunks.textContent = `${doc.num_chunks} ${I18N[locale].chunks}`;
+            meta.append(badge, chunks);
+
+            div.append(top, meta);
+            if (doc.error) {
+              const err = document.createElement("div");
+              err.style.color = "var(--danger)";
+              err.style.marginTop = "6px";
+              err.textContent = doc.error;
+              div.appendChild(err);
+            }
             box.appendChild(div);
           }
-          box.querySelectorAll(".del").forEach((btn) =>
-            btn.addEventListener("click", () => deleteDocument(btn.dataset.id))
-          );
-        } catch (e) {}
+        } catch (e) {
+          box.innerHTML = "";
+          const errBox = document.createElement("div");
+          errBox.className = "state-box error";
+          const msg = document.createElement("div");
+          msg.textContent = I18N[locale].docsError;
+          const retry = document.createElement("button");
+          retry.type = "button";
+          retry.className = "retry-btn";
+          retry.textContent = I18N[locale].retry;
+          retry.addEventListener("click", () => loadDocuments(true));
+          errBox.append(msg, retry);
+          box.appendChild(errBox);
+        }
       }
 
       async function deleteDocument(id) {
-        await fetch(api(`/documents/${id}`), { method: "DELETE" });
-        loadDocuments();
+        try {
+          const res = await fetch(api(`/documents/${id}`), { method: "DELETE" });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({ message: res.statusText }));
+            setHint(I18N[locale].deleteFailed(err.message || res.status), true);
+            return;
+          }
+          setHint("");
+          loadDocuments(false);
+        } catch (e) {
+          setHint(I18N[locale].deleteFailed(e.message || String(e)), true);
+        }
       }
 
       async function upload(file) {
-        const form = new FormData();
-        form.append("file", file);
-        el("status").textContent = I18N[locale].uploading(file.name);
-        const res = await fetch(api("/documents"), { method: "POST", body: form });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ message: res.statusText }));
-          el("status").textContent = I18N[locale].uploadFailed(err.message);
+        const ext = (file.name.split(".").pop() || "").toLowerCase();
+        if (!ALLOWED_EXTS.has(ext)) {
+          setHint(I18N[locale].invalidType, true);
           return;
         }
-        el("status").textContent = I18N[locale].queued(file.name);
-        setTimeout(loadDocuments, 800);
+        if (file.size === 0) {
+          setHint(I18N[locale].emptyFile, true);
+          return;
+        }
+        const form = new FormData();
+        form.append("file", file);
+        setHint(I18N[locale].uploading(file.name), false);
+        try {
+          const res = await fetch(api("/documents"), { method: "POST", body: form });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({ message: res.statusText }));
+            setHint(I18N[locale].uploadFailed(err.message || res.status), true);
+            return;
+          }
+          setHint(I18N[locale].queued(file.name), false);
+          setTimeout(() => loadDocuments(false), 600);
+        } catch (e) {
+          setHint(I18N[locale].uploadFailed(e.message || String(e)), true);
+        }
       }
 
-      async function ask() {
-        const q = el("q").value.trim();
-        if (!q) return;
-        el("q").value = "";
+      async function sendQuestion(q) {
         el("send").disabled = true;
+        setHint("");
         addMessage("user", q);
-        const node = addMessage("assistant", "");
+        const node = addMessage("assistant", I18N[locale].thinking);
+        let startedTokens = false;
         let sources = [];
         try {
           const res = await fetch(api("/chat"), {
@@ -314,6 +533,10 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ question: q, conversation_id: conversationId, stream: true }),
           });
+          if (!res.ok || !res.body) {
+            const err = await res.json().catch(() => ({ message: res.statusText || `HTTP ${res.status}` }));
+            throw new Error(err.message || `HTTP ${res.status}`);
+          }
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
           let buffer = "";
@@ -330,21 +553,54 @@
               const payload = JSON.parse(dataMatch[1]);
               if (evMatch[1] === "meta") conversationId = payload.conversation_id;
               else if (evMatch[1] === "sources") sources = payload;
-              else if (evMatch[1] === "token") node.textContent += payload.content;
-              else if (evMatch[1] === "error") node.textContent += `\n[error] ${payload.message}`;
+              else if (evMatch[1] === "token") {
+                if (!startedTokens) {
+                  node.textContent = "";
+                  startedTokens = true;
+                }
+                node.textContent += payload.content;
+              } else if (evMatch[1] === "error") {
+                throw new Error(payload.message || "Stream error");
+              }
               chat.scrollTop = chat.scrollHeight;
             }
           }
+          if (!startedTokens) node.textContent = "";
           renderSources(node, sources);
         } catch (e) {
-          node.textContent = I18N[locale].reqFailed(e);
+          node.classList.add("error");
+          node.textContent = I18N[locale].reqFailed(e.message || String(e));
+          attachRetry(node, q);
         } finally {
           el("send").disabled = false;
         }
       }
 
+      async function ask() {
+        const input = el("q");
+        const q = input.value.trim();
+        if (!q) {
+          input.classList.add("invalid");
+          setHint(I18N[locale].emptyQuestion, true);
+          input.focus();
+          return;
+        }
+        input.classList.remove("invalid");
+        input.value = "";
+        await sendQuestion(q);
+      }
+
       el("drop").addEventListener("click", () => el("file").click());
-      el("file").addEventListener("change", (e) => e.target.files[0] && upload(e.target.files[0]));
+      el("drop").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          el("file").click();
+        }
+      });
+      el("file").addEventListener("change", (e) => {
+        if (e.target.files[0]) upload(e.target.files[0]);
+        e.target.value = "";
+      });
       ["dragover", "dragleave", "drop"].forEach((evt) =>
         el("drop").addEventListener(evt, (e) => {
           e.preventDefault();
@@ -353,17 +609,21 @@
         })
       );
       el("send").addEventListener("click", ask);
+      el("q").addEventListener("input", () => {
+        el("q").classList.remove("invalid");
+      });
       el("q").addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           ask();
         }
       });
+
       applyTheme(localStorage.getItem(LS_THEME) || "light");
       applyLocale();
       initSplash();
-      loadDocuments();
-      setInterval(loadDocuments, 5000);
+      loadDocuments(true);
+      setInterval(() => loadDocuments(false), 5000);
     </script>
   </body>
 </html>
