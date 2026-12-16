@@ -1,40 +1,75 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DocAssist</title>
     <style>
       :root {
+        --ease: cubic-bezier(.22, 1, .36, 1);
+      }
+      [data-theme="light"] {
+        --bg: #fafafa;
+        --panel: #ffffff;
+        --panel-2: #f2f2f2;
+        --border: #dadada;
+        --text: #141414;
+        --muted: #565656;
+        --accent: #141414;
+        --accent-contrast: #ffffff;
+        --accent-soft: #f2f2f2;
+        --danger: #b91c1c;
+      }
+      [data-theme="dark"] {
         --bg: #0f1115;
         --panel: #171a21;
+        --panel-2: #1c2029;
         --border: #262b36;
         --text: #e6e8ec;
         --muted: #98a2b3;
-        --accent: #5b8cff;
+        --accent: #f4f4f6;
+        --accent-contrast: #0f1115;
         --accent-soft: #1d2740;
         --danger: #ff6b6b;
       }
       * { box-sizing: border-box; }
       body {
         margin: 0;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         background: var(--bg);
         color: var(--text);
         height: 100vh;
         display: grid;
         grid-template-columns: 340px 1fr;
+        transition: background .3s var(--ease), color .3s var(--ease);
       }
+      button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .splash {
+        position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+        background: var(--bg); color: var(--text); transition: opacity .45s var(--ease), visibility .45s var(--ease);
+        cursor: pointer;
+      }
+      .splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+      .splash-word { display: flex; gap: .02em; font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 700; letter-spacing: -.04em; }
+      .splash-word span { display: inline-block; opacity: 0; transform: translateY(10px); animation: letterIn .45s var(--ease) forwards; }
+      @keyframes letterIn { to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .splash-word span { animation: none; opacity: 1; transform: none; } }
       aside {
         border-right: 1px solid var(--border);
         padding: 20px;
         overflow-y: auto;
         background: var(--panel);
       }
+      .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+      .controls { display: flex; gap: 6px; }
+      .ctl-btn {
+        height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border);
+        background: var(--panel-2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+      }
       main { display: flex; flex-direction: column; height: 100vh; }
-      h1 { font-size: 18px; margin: 0 0 4px; }
+      h1 { font-size: 18px; margin: 0; letter-spacing: -.02em; }
       .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
-      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+      h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 20px; }
       .drop {
         border: 1px dashed var(--border);
         border-radius: 10px;
@@ -49,50 +84,152 @@
       .doc .row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
       .doc .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
-      .badge.ready { color: #3ddc97; border-color: #225; }
+      .badge.ready { color: #16a34a; border-color: var(--border); }
       .badge.failed { color: var(--danger); }
-      .badge.processing, .badge.pending { color: #ffcf6b; }
-      .del { background: none; border: none; color: var(--muted); cursor: pointer; }
+      .badge.processing, .badge.pending { color: #d97706; }
+      .del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; }
       .del:hover { color: var(--danger); }
       .chat { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
       .msg { max-width: 760px; padding: 14px 16px; border-radius: 12px; white-space: pre-wrap; line-height: 1.5; }
-      .msg.user { align-self: flex-end; background: var(--accent-soft); }
+      .msg.user { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--border); }
       .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
       .sources { margin-top: 10px; font-size: 12px; color: var(--muted); }
-      .sources a { color: var(--accent); text-decoration: none; }
+      .sources a { color: var(--text); text-decoration: underline; }
       .composer { display: flex; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--border); background: var(--panel); }
       textarea {
         flex: 1; resize: none; height: 48px; padding: 12px; border-radius: 10px;
         background: var(--bg); border: 1px solid var(--border); color: var(--text); font: inherit;
       }
-      button.send { padding: 0 22px; border-radius: 10px; border: none; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+      button.send { padding: 0 22px; border-radius: 10px; border: none; background: var(--accent); color: var(--accent-contrast); font-weight: 600; cursor: pointer; }
       button.send:disabled { opacity: .5; cursor: not-allowed; }
       .hint { color: var(--muted); font-size: 12px; padding: 0 24px 12px; }
+      @media (max-width: 780px) {
+        body { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+        aside { border-right: none; border-bottom: 1px solid var(--border); }
+        main { height: 70vh; }
+      }
     </style>
   </head>
   <body>
+    <div class="splash hidden" id="splash" role="dialog" aria-label="Welcome">
+      <div class="splash-word" id="splashWord"></div>
+    </div>
     <aside>
-      <h1>DocAssist</h1>
-      <div class="sub">RAG over your documents</div>
-      <div class="drop" id="drop">Drop a file or click to upload<br /><small>PDF, DOCX, TXT, MD</small></div>
+      <div class="brand-row">
+        <h1>DocAssist</h1>
+        <div class="controls">
+          <button class="ctl-btn" id="langBtn" aria-label="Switch language">EN</button>
+          <button class="ctl-btn" id="themeBtn" aria-label="Toggle theme">Dark</button>
+        </div>
+      </div>
+      <div class="sub" id="sub">RAG over your documents</div>
+      <div class="drop" id="drop"><span id="dropLabel">Drop a file or click to upload</span><br /><small>PDF, DOCX, TXT, MD</small></div>
       <input type="file" id="file" hidden accept=".pdf,.docx,.txt,.md" />
-      <h2>Documents</h2>
+      <h2 id="docsTitle">Documents</h2>
       <div id="docs"></div>
     </aside>
     <main>
       <div class="chat" id="chat"></div>
       <div class="hint" id="status"></div>
       <div class="composer">
-        <textarea id="q" placeholder="Ask a question about your documents…"></textarea>
+        <textarea id="q" placeholder="Ask a question about your documents..."></textarea>
         <button class="send" id="send">Send</button>
       </div>
     </main>
     <script>
+      const LS_LOCALE = "docassist.locale";
+      const LS_THEME = "docassist.theme";
+      const LS_WELCOMED = "docassist.welcomed";
+      const I18N = {
+        en: {
+          splash: "Welcome",
+          sub: "RAG over your documents",
+          drop: "Drop a file or click to upload",
+          docs: "Documents",
+          placeholder: "Ask a question about your documents...",
+          send: "Send",
+          sources: "Sources: ",
+          chunks: "chunks",
+          uploading: (f) => `Uploading ${f}...`,
+          uploadFailed: (m) => `Upload failed: ${m}`,
+          queued: (f) => `Queued ${f} for ingestion.`,
+          reqFailed: (e) => `Request failed: ${e}`,
+          dark: "Dark",
+          light: "Light"
+        },
+        uk: {
+          splash: "Вітаю",
+          sub: "RAG по ваших документах",
+          drop: "Перетягніть файл або натисніть для завантаження",
+          docs: "Документи",
+          placeholder: "Поставте запитання щодо ваших документів...",
+          send: "Надіслати",
+          sources: "Джерела: ",
+          chunks: "фрагм.",
+          uploading: (f) => `Завантаження ${f}...`,
+          uploadFailed: (m) => `Помилка завантаження: ${m}`,
+          queued: (f) => `${f} додано до черги індексації.`,
+          reqFailed: (e) => `Помилка запиту: ${e}`,
+          dark: "Темна",
+          light: "Світла"
+        }
+      };
+      let locale = ["en", "uk"].includes(localStorage.getItem(LS_LOCALE)) ? localStorage.getItem(LS_LOCALE) : "en";
+      if (localStorage.getItem(LS_LOCALE) && localStorage.getItem(LS_LOCALE) !== locale) localStorage.setItem(LS_LOCALE, locale);
+
       const api = (path) => `${window.location.origin}${path}`;
       let conversationId = null;
-
       const el = (id) => document.getElementById(id);
       const chat = el("chat");
+
+      function applyTheme(th) {
+        document.documentElement.setAttribute("data-theme", th);
+        localStorage.setItem(LS_THEME, th);
+        el("themeBtn").textContent = th === "dark" ? I18N[locale].light : I18N[locale].dark;
+      }
+      function applyLocale() {
+        const d = I18N[locale];
+        document.documentElement.lang = locale;
+        el("sub").textContent = d.sub;
+        el("dropLabel").textContent = d.drop;
+        el("docsTitle").textContent = d.docs;
+        el("q").placeholder = d.placeholder;
+        el("send").textContent = d.send;
+        el("langBtn").textContent = locale.toUpperCase();
+        const th = document.documentElement.getAttribute("data-theme") || "light";
+        el("themeBtn").textContent = th === "dark" ? d.light : d.dark;
+      }
+      el("langBtn").addEventListener("click", () => {
+        locale = locale === "en" ? "uk" : "en";
+        localStorage.setItem(LS_LOCALE, locale);
+        applyLocale();
+        loadDocuments();
+      });
+      el("themeBtn").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme") || "light";
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+
+      function initSplash() {
+        const splash = el("splash"), wordEl = el("splashWord");
+        if (localStorage.getItem(LS_WELCOMED)) { splash.classList.add("hidden"); return; }
+        const word = I18N[locale].splash;
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        wordEl.innerHTML = word.split("").map((c, i) => `<span style="animation-delay:${i * 90}ms">${c}</span>`).join("");
+        splash.classList.remove("hidden");
+        let timer = null;
+        const dismiss = () => {
+          if (timer) clearTimeout(timer);
+          localStorage.setItem(LS_WELCOMED, "1");
+          splash.classList.add("hidden");
+          document.removeEventListener("keydown", onKey);
+        };
+        const onKey = (e) => { if (e.key === "Escape") dismiss(); };
+        splash.addEventListener("click", dismiss, { once: true });
+        splash.addEventListener("touchstart", dismiss, { once: true, passive: true });
+        document.addEventListener("keydown", onKey);
+        timer = setTimeout(dismiss, reduced ? 400 : 2500);
+      }
 
       function addMessage(role, text) {
         const node = document.createElement("div");
@@ -108,7 +245,7 @@
         const box = document.createElement("div");
         box.className = "sources";
         box.innerHTML =
-          "Sources: " +
+          I18N[locale].sources +
           sources
             .map(
               (s) =>
@@ -119,27 +256,29 @@
       }
 
       async function loadDocuments() {
-        const res = await fetch(api("/documents"));
-        const data = await res.json();
-        const box = el("docs");
-        box.innerHTML = "";
-        for (const doc of data.items) {
-          const div = document.createElement("div");
-          div.className = "doc";
-          div.innerHTML = `
-            <div class="row">
-              <span class="name" title="${doc.filename}">${doc.filename}</span>
-              <button class="del" data-id="${doc.id}">&times;</button>
-            </div>
-            <div class="row" style="margin-top:6px">
-              <span class="badge ${doc.status}">${doc.status}</span>
-              <span>${doc.num_chunks} chunks</span>
-            </div>${doc.error ? `<div style="color:var(--danger);margin-top:6px">${doc.error}</div>` : ""}`;
-          box.appendChild(div);
-        }
-        box.querySelectorAll(".del").forEach((btn) =>
-          btn.addEventListener("click", () => deleteDocument(btn.dataset.id))
-        );
+        try {
+          const res = await fetch(api("/documents"));
+          const data = await res.json();
+          const box = el("docs");
+          box.innerHTML = "";
+          for (const doc of data.items) {
+            const div = document.createElement("div");
+            div.className = "doc";
+            div.innerHTML = `
+              <div class="row">
+                <span class="name" title="${doc.filename}">${doc.filename}</span>
+                <button class="del" data-id="${doc.id}" aria-label="Delete">&times;</button>
+              </div>
+              <div class="row" style="margin-top:6px">
+                <span class="badge ${doc.status}">${doc.status}</span>
+                <span>${doc.num_chunks} ${I18N[locale].chunks}</span>
+              </div>${doc.error ? `<div style="color:var(--danger);margin-top:6px">${doc.error}</div>` : ""}`;
+            box.appendChild(div);
+          }
+          box.querySelectorAll(".del").forEach((btn) =>
+            btn.addEventListener("click", () => deleteDocument(btn.dataset.id))
+          );
+        } catch (e) {}
       }
 
       async function deleteDocument(id) {
@@ -150,14 +289,14 @@
       async function upload(file) {
         const form = new FormData();
         form.append("file", file);
-        el("status").textContent = `Uploading ${file.name}…`;
+        el("status").textContent = I18N[locale].uploading(file.name);
         const res = await fetch(api("/documents"), { method: "POST", body: form });
         if (!res.ok) {
           const err = await res.json().catch(() => ({ message: res.statusText }));
-          el("status").textContent = `Upload failed: ${err.message}`;
+          el("status").textContent = I18N[locale].uploadFailed(err.message);
           return;
         }
-        el("status").textContent = `Queued ${file.name} for ingestion.`;
+        el("status").textContent = I18N[locale].queued(file.name);
         setTimeout(loadDocuments, 800);
       }
 
@@ -198,7 +337,7 @@
           }
           renderSources(node, sources);
         } catch (e) {
-          node.textContent = `Request failed: ${e}`;
+          node.textContent = I18N[locale].reqFailed(e);
         } finally {
           el("send").disabled = false;
         }
@@ -220,6 +359,9 @@
           ask();
         }
       });
+      applyTheme(localStorage.getItem(LS_THEME) || "light");
+      applyLocale();
+      initSplash();
       loadDocuments();
       setInterval(loadDocuments, 5000);
     </script>
