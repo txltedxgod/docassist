@@ -1,6 +1,6 @@
 # DocAssist
 
-[English](README.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
+[English](README.md) · [Українська](README.uk.md)
 
 [![CI](https://github.com/txltedxgod/docassist/actions/workflows/ci.yml/badge.svg)](https://github.com/txltedxgod/docassist/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -23,7 +23,7 @@ same backend.
 - **Real vector search** — pgvector cosine similarity, token-bounded context, inline citations with source download links.
 - **Streaming UX** — answers stream over Server-Sent Events; a buffered JSON mode is also available.
 - **Resilient** — retries with exponential backoff around the LLM, a uniform error envelope, structured JSON logging.
-- **Two front-ends, one backend** — web dashboard and an aiogram 3 Telegram bot.
+- **Two front-ends, one backend** — minimal EN/UK web dashboard (light-first with dark toggle, first-launch welcome splash, skeleton/empty/error/retry states) and an aiogram 3 Telegram bot (`/start`, `/help`, `/reset`).
 - **Built to maintain** — Alembic migrations, typed (mypy) and linted (ruff), green CI on every push, unit + integration tests against a real Postgres.
 
 ---
@@ -125,6 +125,13 @@ make bot        # Telegram bot (separate terminal)
 
 All errors share a uniform envelope: `{ "code", "message", "detail" }`.
 
+### Health check
+
+```bash
+curl http://localhost:8000/health
+# { "status": "ok", "app": "DocAssist", "version": "..." }
+```
+
 ### Upload a document
 
 ```bash
@@ -189,8 +196,11 @@ curl -X DELETE http://localhost:8000/conversations/1  # cascades to messages
 | `LLM_MAX_RETRIES` / `LLM_BACKOFF_BASE` / `LLM_BACKOFF_MAX` | `4` / `0.5` / `8.0` | Retry policy for upstream calls. |
 | `INGESTION_WORKERS` | `2` | Background ingestion concurrency. |
 | `PUBLIC_BASE_URL` | `http://localhost:8000` | Used to build source download links. |
-| `TELEGRAM_BOT_TOKEN` | — | Enables the Telegram bot when set. |
-| `API_BASE_URL` | `http://localhost:8000` | API URL the bot talks to. |
+| `TELEGRAM_BOT_TOKEN` | — | Enables the Telegram bot when set (`/start`, `/help`, `/reset`). |
+| `API_BASE_URL` | `http://localhost:8000` | API URL the bot talks to (`http://app:8000` in Compose / `.env.example`). |
+| `TELEGRAM_REQUEST_TIMEOUT` | `120.0` | Timeout in seconds for bot API requests. |
+| `REQUEST_TIMEOUT` | `60.0` | Upstream LLM/embeddings request timeout in seconds. |
+| `INGESTION_QUEUE_MAXSIZE` | `100` | Maximum queued background ingestion jobs. |
 | `LOG_JSON` / `LOG_LEVEL` | `true` / `INFO` | Structured logging controls. |
 
 ## Running the tests
@@ -206,6 +216,7 @@ docker run -d --name docassist-test -p 5432:5432 \
 
 export TEST_DATABASE_URL=postgresql+asyncpg://docassist:docassist@localhost:5432/docassist_test
 make check        # ruff + mypy + pytest
+pytest --noconftest tests/test_chunking.py   # unit tests without Postgres
 ```
 
 ## Limitations & roadmap

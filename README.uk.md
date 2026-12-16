@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
+[English](README.md) · [Українська](README.uk.md)
 
 # DocAssist
 
@@ -18,7 +18,7 @@ Production-grade **RAG-асистент за вашими документами
 - **Справжній векторний пошук** — косинусна близькість у pgvector, контекст з обмеженням за токенами, інлайн-цитати з посиланнями на завантаження джерел.
 - **Стрімінг** — відповіді надсилаються через Server-Sent Events; є й буферизований JSON-режим.
 - **Відмовостійкість** — ретраї з експоненційною затримкою навколо LLM, єдиний формат помилок, структурне JSON-логування.
-- **Два інтерфейси, один бекенд** — веб-дашборд і Telegram-бот на aiogram 3.
+- **Два інтерфейси, один бекенд** — мінімалістичний EN/UK веб-дашборд (світла тема за замовчуванням + перемикач на темну, екран привітання, стани skeleton/empty/error/retry) та Telegram-бот на aiogram 3 (`/start`, `/help`, `/reset`).
 - **Зручно підтримувати** — міграції Alembic, типізація (mypy) та лінтинг (ruff), зелений CI на кожен push, юніт- та інтеграційні тести проти реального Postgres.
 
 ---
@@ -110,6 +110,13 @@ make bot        # Telegram-бот (окремий термінал)
 
 Усі помилки мають єдиний формат: `{ "code", "message", "detail" }`.
 
+### Перевірка стану (health)
+
+```bash
+curl http://localhost:8000/health
+# { "status": "ok", "app": "DocAssist", "version": "..." }
+```
+
 ### Завантаження документа
 
 ```bash
@@ -129,8 +136,8 @@ curl -X DELETE http://localhost:8000/documents/1     # каскадно вида
 ### Запитання (стрімінг SSE, за замовчуванням)
 
 ```bash
-curl -N -X POST http://localhost:8000/chat \\
-  -H "Content-Type: application/json" \\
+curl -N -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
   -d '{"question": "Яка політика зберігання даних?"}'
 # event: meta    -> { "conversation_id": 1 }
 # event: sources -> [ { "position": 1, "filename": "whitepaper.pdf", "download_url": "..." } ]
@@ -141,8 +148,8 @@ curl -N -X POST http://localhost:8000/chat \\
 ### Запитання (буферизований JSON)
 
 ```bash
-curl -X POST http://localhost:8000/chat \\
-  -H "Content-Type: application/json" \\
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
   -d '{"question": "Яка політика зберігання даних?", "stream": false}'
 ```
 
@@ -173,9 +180,12 @@ curl -X DELETE http://localhost:8000/conversations/1  # каскадно вид�
 | `MAX_CONTEXT_TOKENS` | `3000` | Бюджет токенів для зібраного контексту. |
 | `LLM_MAX_RETRIES` / `LLM_BACKOFF_BASE` / `LLM_BACKOFF_MAX` | `4` / `0.5` / `8.0` | Політика ретраїв для зовнішніх викликів. |
 | `INGESTION_WORKERS` | `2` | Паралелізм фонової інгестії. |
-| `PUBLIC_BASE_URL` | `http://localhost:8000` | ��икористовується для посилань на завантаження джерел. |
-| `TELEGRAM_BOT_TOKEN` | — | Вмикає Telegram-бота, коли заданий. |
-| `API_BASE_URL` | `http://localhost:8000` | URL API, до якого звертається бот. |
+| `PUBLIC_BASE_URL` | `http://localhost:8000` | Використовується для посилань на завантаження джерел. |
+| `TELEGRAM_BOT_TOKEN` | — | Вмикає Telegram-бота, коли заданий (`/start`, `/help`, `/reset`). |
+| `API_BASE_URL` | `http://localhost:8000` | URL API, до якого звертається бот (`http://app:8000` у Compose / `.env.example`). |
+| `TELEGRAM_REQUEST_TIMEOUT` | `120.0` | Таймаут HTTP-запитів бота в секундах. |
+| `REQUEST_TIMEOUT` | `60.0` | Таймаут запитів до LLM/ембедингів у секундах. |
+| `INGESTION_QUEUE_MAXSIZE` | `100` | Максимальний розмір черги фонової інгестії. |
 | `LOG_JSON` / `LOG_LEVEL` | `true` / `INFO` | Налаштування структурного логування. |
 
 ## Запуск тестів
@@ -183,12 +193,13 @@ curl -X DELETE http://localhost:8000/conversations/1  # каскадно вид�
 Сьют використовує справжню БД Postgres + pgvector (фейками замінено лише мережеву межу LLM/ембедингів), тож векторний пошук і каскадні видалення перевіряються по-справжньому.
 
 ```bash
-docker run -d --name docassist-test -p 5432:5432 \\
-  -e POSTGRES_USER=docassist -e POSTGRES_PASSWORD=docassist \\
+docker run -d --name docassist-test -p 5432:5432 \
+  -e POSTGRES_USER=docassist -e POSTGRES_PASSWORD=docassist \
   -e POSTGRES_DB=docassist_test pgvector/pgvector:pg16
 
 export TEST_DATABASE_URL=postgresql+asyncpg://docassist:docassist@localhost:5432/docassist_test
 make check        # ruff + mypy + pytest
+pytest --noconftest tests/test_chunking.py   # юніт-тести без Postgres
 ```
 
 ## Обмеження та плани
