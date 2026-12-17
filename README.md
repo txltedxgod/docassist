@@ -10,7 +10,7 @@
 ![mypy](https://img.shields.io/badge/types-mypy-2A6DB2?logo=python&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg)
 
-A production-grade **RAG (retrieval-augmented generation) assistant** over your
+A **RAG (retrieval-augmented generation) assistant** over your
 own documents. Upload PDFs, Word, Markdown or text files; DocAssist extracts,
 chunks and embeds them into **pgvector**, then answers your questions over a
 streaming API — with inline **citations and source download links**. It ships
